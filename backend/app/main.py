@@ -2,6 +2,7 @@ import csv
 import io
 import json
 import re
+import zipfile
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from pathlib import Path
@@ -30,6 +31,7 @@ from .models.models import (
     ModelVersion,
     Notification,
     RefreshToken,
+    PasswordResetToken,
     ThreatIndicator,
     User,
     UserRole,
@@ -43,6 +45,8 @@ from .schemas.schemas import (
     PasswordChange,
     ProfileUpdate,
     RefreshRequest,
+    ForgotPasswordRequest,
+    ResetPasswordRequest,
     RegisterRequest,
     StatusResponse,
     TokenResponse,
@@ -67,6 +71,18 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    if settings.environment == "production":
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    return response
 
 
 @app.on_event("startup")
@@ -196,9 +212,44 @@ def auth_me(user: User = Depends(get_current_user)):
     return user_response(user)
 
 
-@app.post("/api/auth/forgot-password", response_model=StatusResponse)
-def forgot_password(payload: LoginRequest, db: Session = Depends(get_db)):
+@app.post("/api/auth/forgot-password")
+def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.email == str(payload.email).lower()).first()
+    if user:
+        raw_token = create_refresh_token()
+        db.add(PasswordResetToken(
+            user_id=user.id,
+            token_hash=sha256(raw_token.encode()).hexdigest(),
+            expires_at=datetime.now(timezone.utc) + timedelta(minutes=30),
+        ))
+        audit(db, user.id, "password.reset_requested")
+        db.commit()
+        if settings.environment == "development":
+            return {"status": "Development reset token", "token": raw_token}  # type: ignore[return-value]
     return {"status": "If the account exists, password reset instructions will be sent"}
+
+
+@app.post("/api/auth/reset-password", response_model=StatusResponse)
+def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db)):
+    token_hash = sha256(payload.token.encode()).hexdigest()
+    row = db.query(PasswordResetToken).filter(
+        PasswordResetToken.token_hash == token_hash,
+        PasswordResetToken.used == False,
+        PasswordResetToken.expires_at > datetime.now(timezone.utc),
+    ).first()
+    if not row:
+        raise HTTPException(status_code=400, detail="Reset token is invalid or expired")
+    if not re.search(r"[A-Z]", payload.new_password) or not re.search(r"[a-z]", payload.new_password) or not re.search(r"\d", payload.new_password):
+        raise HTTPException(status_code=422, detail="Password must contain uppercase, lowercase, and numeric characters")
+    user = db.query(User).filter(User.id == row.user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Account not found")
+    user.password_hash = hash_password(payload.new_password)
+    row.used = True
+    db.query(RefreshToken).filter(RefreshToken.user_id == user.id).update({"revoked": True})
+    audit(db, user.id, "password.reset")
+    db.commit()
+    return {"status": "password_reset"}
 
 
 @app.post("/api/analyze", response_model=AnalysisResponse)
@@ -392,8 +443,62 @@ async def analyze_bulk(
                 if row.get("body", row.get("text", "")).strip()
             ]
         elif upload.filename.lower().endswith(".zip"):
-            results.append({"filename": upload.filename, "error": "ZIP processing requires an extraction worker; upload TXT, EML, or CSV files directly"})
-            continue
+            batch = []
+            try:
+                with zipfile.ZipFile(io.BytesIO(content), "r") as archive:
+                    members = [member for member in archive.infolist() if not member.is_dir() and member.file_size <= 2_000_000]
+                    if len(members) > 100:
+                        results.append({"filename": upload.filename, "error": "ZIP contains more than 100 files"})
+                        continue
+                    for member in members:
+                        name = member.filename.replace("\\", "/")
+                        if name.startswith("/") or ".." in Path(name).parts:
+                            continue
+                        if not name.lower().endswith((".txt", ".eml", ".csv")):
+                            continue
+                        try:
+                            member_bytes = archive.read(member)
+                        except (RuntimeError, zipfile.BadZipFile):
+                            continue
+                        member_text = member_bytes.decode("utf-8", errors="replace")
+                        if name.lower().endswith(".csv"):
+                            reader = csv.DictReader(io.StringIO(member_text))
+                            batch.extend([
+                                AnalyzeEmailInput(
+                                    subject=row.get("subject", name),
+                                    sender=row.get("sender", ""),
+                                    recipient=row.get("recipient", ""),
+                                    body=row.get("body", row.get("text", "")),
+                                    headers=row.get("headers", ""),
+                                )
+                                for row in reader
+                                if row.get("body", row.get("text", "")).strip()
+                            ])
+                        else:
+                            if name.lower().endswith(".eml"):
+                                from email import policy
+                                from email.parser import BytesParser
+                                email_message = BytesParser(policy=policy.default).parsebytes(member_bytes)
+                                subject = str(email_message.get("subject", name))
+                                sender = str(email_message.get("from", ""))
+                                recipient = str(email_message.get("to", ""))
+                                parts = email_message.walk() if email_message.is_multipart() else [email_message]
+                                body_parts = []
+                                for part in parts:
+                                    if part.get_content_maintype() == "text" and part.get_content_subtype() == "plain":
+                                        try:
+                                            body_parts.append(part.get_content())
+                                        except Exception:
+                                            pass
+                                member_text = "\n".join(body_parts) or member_text
+                            else:
+                                subject = name
+                                sender = ""
+                                recipient = ""
+                            batch.append(AnalyzeEmailInput(subject=subject, sender=sender, recipient=recipient, body=member_text, headers=""))
+            except zipfile.BadZipFile:
+                results.append({"filename": upload.filename, "error": "Invalid ZIP archive"})
+                continue
         else:
             batch = [AnalyzeEmailInput(subject=upload.filename, sender="", recipient="", body=text, headers="")]
         for item in batch[:100]:

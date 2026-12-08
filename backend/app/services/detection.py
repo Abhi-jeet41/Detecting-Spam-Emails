@@ -1,5 +1,6 @@
 import re
 import time
+from functools import lru_cache
 from html import unescape
 from pathlib import Path
 from urllib.parse import urlparse
@@ -29,6 +30,13 @@ SENSITIVE = re.compile(
     r"\b(password|social security|ssn|date of birth|passport|credit card number|pin)\b",
     re.I,
 )
+
+
+@lru_cache(maxsize=1)
+def load_model():
+    if not MODEL_PATH.exists():
+        return None
+    return joblib.load(MODEL_PATH)
 
 
 def strip_html(value: str) -> str:
@@ -111,7 +119,9 @@ def analyze_email(subject: str, sender: str, recipient: str, body: str, headers:
     model_version = "not-trained"
     if MODEL_PATH.exists():
         try:
-            model = joblib.load(MODEL_PATH)
+            model = load_model()
+            if model is None:
+                raise ValueError("Model file missing")
             probabilities = model.predict_proba([text])[0]
             classes = list(model.classes_)
             if "spam" in classes:

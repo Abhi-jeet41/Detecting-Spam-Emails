@@ -85,3 +85,12 @@ class PasswordChange(BaseModel):
 
 class StatusResponse(BaseModel):
     status: str
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str
+    new_password: str = Field(min_length=10, max_length=128)
