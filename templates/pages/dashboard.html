@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — SpamGuard{% endblock %}
+{% block content %}
+<div class="container workspace-shell">
+  <aside class="workspace-sidebar">
+    <div class="sidebar-label">WORKSPACE</div>
+    <a class="sidebar-link active" href="{% url 'dashboard' %}"><span>◫</span> Overview</a>
+    <a class="sidebar-link" href="{% url 'analyze' %}"><span>✳</span> Analyze email</a>
+    <a class="sidebar-link" href="{% url 'history' %}"><span>↻</span> Prediction history</a>
+    <div class="sidebar-divider"></div>
+    <div class="sidebar-profile"><div class="avatar">{{ user.username|first|upper }}</div><div><strong>{{ user.username }}</strong><small>Personal workspace</small></div></div>
+  </aside>
+  <section class="workspace-main">
+    <div class="page-heading d-flex flex-wrap justify-content-between align-items-end gap-3">
+      <div><div class="eyebrow">YOUR OVERVIEW</div><h1>Good to see you, {{ user.username }}.</h1><p>Your recent email screening at a glance.</p></div>
+      <a class="btn btn-primary" href="{% url 'analyze' %}">＋ New analysis</a>
+    </div>
+    <div class="row g-3 stat-grid">
+      <div class="col-sm-4"><article class="stat-card"><span class="stat-label">TOTAL CHECKED</span><div class="stat-value">{{ stats.total }}</div><span class="stat-foot">Emails analyzed</span></article></div>
+      <div class="col-sm-4"><article class="stat-card stat-spam"><span class="stat-label">SPAM FLAGGED</span><div class="stat-value">{{ stats.spam }}</div><span class="stat-foot">Potentially unwanted</span></article></div>
+      <div class="col-sm-4"><article class="stat-card stat-safe"><span class="stat-label">LIKELY SAFE</span><div class="stat-value">{{ stats.safe }}</div><span class="stat-foot">Classified as ham</span></article></div>
+    </div>
+    <div class="row g-4 dashboard-lower">
+      <div class="col-lg-7"><section class="panel-card h-100">
+        <div class="panel-heading"><div><h2>Recent activity</h2><p>Your five latest results</p></div><a href="{% url 'history' %}">Full history →</a></div>
+        {% if latest_predictions %}
+          <div class="activity-list">
+            {% for prediction in latest_predictions %}
+              <a class="activity-row" href="{% url 'history' %}">
+                <span class="activity-icon {% if prediction.is_spam %}icon-spam{% else %}icon-safe{% endif %}">{% if prediction.is_spam %}!{% else %}✓{% endif %}</span>
+                <span class="activity-content"><strong>{% if prediction.is_spam %}Spam detected{% else %}Likely safe{% endif %}</strong><small>{{ prediction.message_excerpt|truncatechars:56 }}</small></span>
+                <span class="activity-date">{{ prediction.created_at|date:"M j" }}</span>
+              </a>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="empty-state"><span class="empty-mark">↗</span><h3>Your first check starts here</h3><p>Analyze a message to see your activity and statistics.</p><a href="{% url 'analyze' %}" class="btn btn-outline-primary btn-sm">Analyze an email</a></div>
+        {% endif %}
+      </section></div>
+      <div class="col-lg-5"><section class="panel-card h-100">
+        <div class="panel-heading"><div><h2>Screening summary</h2><p>Spam share of analyzed email</p></div></div>
+        <div class="summary-chart">
+          <div class="donut-chart" style="--progress: {{ stats.spam_percent }}%"><div class="donut-inner"><strong>{{ stats.spam_percent }}%</strong><span>spam</span></div></div>
+          <div class="chart-legend"><span><i class="legend-swatch swatch-spam"></i>Spam <b>{{ stats.spam }}</b></span><span><i class="legend-swatch swatch-safe"></i>Likely safe <b>{{ stats.safe }}</b></span></div>
+        </div>
+        <div class="privacy-note"><span>◎</span><p><strong>Privacy first</strong><br>Only a short preview and prediction scores are stored.</p></div>
+      </section></div>
+    </div>
+  </section>
+</div>
+{% endblock %}

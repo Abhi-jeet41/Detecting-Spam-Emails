@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load display %}
+{% block title %}Analyze email — SpamGuard{% endblock %}
+{% block content %}
+<div class="container workspace-shell">
+  <aside class="workspace-sidebar">
+    <div class="sidebar-label">WORKSPACE</div>
+    <a class="sidebar-link" href="{% url 'dashboard' %}"><span>◫</span> Overview</a>
+    <a class="sidebar-link active" href="{% url 'analyze' %}"><span>✳</span> Analyze email</a>
+    <a class="sidebar-link" href="{% url 'history' %}"><span>↻</span> Prediction history</a>
+    <div class="sidebar-divider"></div>
+    <div class="sidebar-profile"><div class="avatar">{{ user.username|first|upper }}</div><div><strong>{{ user.username }}</strong><small>Personal workspace</small></div></div>
+  </aside>
+  <section class="workspace-main">
+    <div class="page-heading"><div class="eyebrow">MESSAGE ANALYSIS</div><h1>Check an email.</h1><p>Paste a message below to estimate its likelihood of being spam.</p></div>
+    <div class="analysis-layout">
+      <section class="panel-card analysis-form-card">
+        <div class="panel-heading"><div><h2>Email content</h2><p>Subject and body help improve the signal.</p></div><span class="privacy-pill">Private</span></div>
+        <form method="post" id="analysis-form" novalidate>
+          {% csrf_token %}
+          <label for="{{ form.message.id_for_label }}" class="form-label">Message text</label>
+          {{ form.message }}
+          <div class="form-meta"><span id="char-count">0 / 20,000 characters</span><span>Minimum 20 characters</span></div>
+          {% for error in form.message.errors %}<div class="field-error" role="alert">{{ error }}</div>{% endfor %}
+          {% for error in form.non_field_errors %}<div class="field-error" role="alert">{{ error }}</div>{% endfor %}
+          <div class="analysis-actions"><button type="button" class="btn btn-outline-secondary" id="clear-input">Clear</button><button type="submit" class="btn btn-primary" id="analyze-button"><span class="button-label">Analyze email</span><span class="button-loading d-none"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Analyzing…</span></button></div>
+        </form>
+      </section>
+      <aside class="analysis-aside">
+        <div class="info-card"><span class="info-icon">◎</span><h3>Privacy by design</h3><p>The message is used for analysis, but the full text is never stored. Your history contains only a short excerpt and the result.</p></div>
+        <div class="info-card"><span class="info-icon info-icon-blue">i</span><h3>Use your judgment</h3><p>A probability is a model estimate, not a guarantee. Don't open suspicious links or attachments based only on this result.</p></div>
+      </aside>
+    </div>
+    {% if result %}
+      <section class="result-card {% if result.is_spam %}result-card-spam{% else %}result-card-safe{% endif %}" aria-live="polite">
+        <div class="result-symbol">{% if result.is_spam %}!{% else %}✓{% endif %}</div>
+        <div class="result-main"><div class="eyebrow">ANALYSIS COMPLETE</div><h2>{% if result.is_spam %}Likely spam{% else %}Likely safe{% endif %}</h2><p>{% if result.is_spam %}The model found patterns associated with spam.{% else %}The model found patterns more consistent with legitimate email.{% endif %}</p></div>
+        <div class="result-metrics"><div><span>Spam probability</span><strong>{{ result.spam_probability|percentage }}%</strong></div><div><span>Model confidence</span><strong>{{ result.confidence|percentage }}%</strong></div></div>
+      </section>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load display %}
+{% block title %}Prediction history — SpamGuard{% endblock %}
+{% block content %}
+<div class="container workspace-shell">
+  <aside class="workspace-sidebar">
+    <div class="sidebar-label">WORKSPACE</div>
+    <a class="sidebar-link" href="{% url 'dashboard' %}"><span>◫</span> Overview</a>
+    <a class="sidebar-link" href="{% url 'analyze' %}"><span>✳</span> Analyze email</a>
+    <a class="sidebar-link active" href="{% url 'history' %}"><span>↻</span> Prediction history</a>
+    <div class="sidebar-divider"></div>
+    <div class="sidebar-profile"><div class="avatar">{{ user.username|first|upper }}</div><div><strong>{{ user.username }}</strong><small>Personal workspace</small></div></div>
+  </aside>
+  <section class="workspace-main">
+    <div class="page-heading d-flex flex-wrap justify-content-between align-items-end gap-3"><div><div class="eyebrow">YOUR ACTIVITY</div><h1>Prediction history.</h1><p>Only your account's past results are shown here.</p></div><a class="btn btn-primary" href="{% url 'analyze' %}">＋ New analysis</a></div>
+    <section class="panel-card history-card">
+      {% if page_obj.object_list %}
+        <div class="table-responsive"><table class="table history-table align-middle mb-0"><thead><tr><th scope="col">RESULT</th><th scope="col">MESSAGE PREVIEW</th><th scope="col">SPAM PROBABILITY</th><th scope="col">CONFIDENCE</th><th scope="col">DATE</th></tr></thead><tbody>
+        {% for prediction in page_obj %}
+          <tr><td><span class="result-badge {% if prediction.is_spam %}badge-spam{% else %}badge-safe{% endif %}">{% if prediction.is_spam %}Spam{% else %}Likely safe{% endif %}</span></td><td class="preview-cell">{{ prediction.message_excerpt|truncatechars:72 }}</td><td>{{ prediction.spam_probability|percentage }}%</td><td>{{ prediction.confidence|percentage }}%</td><td class="date-cell">{{ prediction.created_at|date:"M j, Y · H:i" }}</td></tr>
+        {% endfor %}
+        </tbody></table></div>
+        {% if page_obj.has_other_pages %}<nav class="pagination-wrap" aria-label="Prediction history pages"><span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span><div class="d-flex gap-2">{% if page_obj.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?page={{ page_obj.previous_page_number }}">Previous</a>{% endif %}{% if page_obj.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?page={{ page_obj.next_page_number }}">Next</a>{% endif %}</div></nav>{% endif %}
+      {% else %}
+        <div class="empty-state"><span class="empty-mark">↻</span><h3>No predictions yet</h3><p>Once you've analyzed a message, the result will appear here.</p><a class="btn btn-primary btn-sm" href="{% url 'analyze' %}">Analyze an email</a></div>
+      {% endif %}
+    </section>
+  </section>
+</div>
+{% endblock %}

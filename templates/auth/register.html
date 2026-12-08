@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Create account — SpamGuard{% endblock %}
+{% block content %}
+<section class="auth-section"><div class="auth-card">
+  <div class="auth-brand"><span class="brand-icon">S</span></div>
+  <div class="eyebrow text-center">START SCREENING</div><h1>Create your account.</h1><p class="auth-intro">Your prediction history stays private to you.</p>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% for field in form %}
+      <div class="mb-3"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<div class="form-help">{{ field.help_text|striptags }}</div>{% endif %}{% for error in field.errors %}<div class="field-error">{{ error }}</div>{% endfor %}</div>
+    {% endfor %}
+    <button class="btn btn-primary w-100 mt-2" type="submit">Create account</button>
+  </form>
+  <p class="auth-switch">Already have an account? <a href="{% url 'login' %}">Sign in</a></p>
+</div></section>
+{% endblock %}

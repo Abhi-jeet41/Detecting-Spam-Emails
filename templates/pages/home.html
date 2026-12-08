@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}SpamGuard — Smarter email screening{% endblock %}
+{% block content %}
+<section class="hero-section">
+  <div class="container hero-grid">
+    <div class="hero-copy">
+      <div class="eyebrow"><span class="status-dot"></span> MACHINE LEARNING, WITH CLARITY</div>
+      <h1>A clearer signal in a crowded inbox.</h1>
+      <p class="hero-lead">Check suspicious email with a transparent text classifier. Get a spam probability, a confidence score, and a private history of your checks.</p>
+      <div class="d-flex flex-wrap gap-3 mt-4">
+        {% if user.is_authenticated %}
+          <a class="btn btn-primary btn-lg" href="{% url 'analyze' %}">Analyze an email <span aria-hidden="true">→</span></a>
+          <a class="btn btn-outline-secondary btn-lg" href="{% url 'dashboard' %}">Open dashboard</a>
+        {% else %}
+          <a class="btn btn-primary btn-lg" href="{% url 'register' %}">Get started <span aria-hidden="true">→</span></a>
+          <a class="btn btn-outline-secondary btn-lg" href="{% url 'about' %}">Explore the project</a>
+        {% endif %}
+      </div>
+      <p class="hero-footnote">Your full email is analyzed in memory and is never saved.</p>
+    </div>
+    <div class="hero-visual" aria-label="Illustration of an email safety check">
+      <div class="visual-orbit orbit-one"></div><div class="visual-orbit orbit-two"></div>
+      <div class="mail-card">
+        <div class="mail-window"><span></span><span></span><span></span><b>MESSAGE CHECK</b></div>
+        <div class="mail-lines"><i></i><i></i><i></i><i></i></div>
+        <div class="scan-result"><span class="result-check">✓</span><div><strong>Signal reviewed</strong><small>Spam likelihood · 08%</small></div><span class="result-safe">LOW</span></div>
+      </div>
+      <div class="floating-chip chip-one"><span class="chip-dot"></span> Private by design</div>
+      <div class="floating-chip chip-two">TF–IDF <span>·</span> NLP</div>
+    </div>
+  </div>
+</section>
+<section class="section-space">
+  <div class="container">
+    <div class="section-heading text-center">
+      <div class="eyebrow">A PRACTICAL TOOLKIT</div>
+      <h2>Understand the signal, not just the label.</h2>
+      <p>Designed for careful analysis, transparent evaluation, and a comfortable day-to-day workflow.</p>
+    </div>
+    <div class="row g-4 mt-2">
+      <div class="col-md-4"><article class="feature-card"><span class="feature-number">01</span><h3>Explainable output</h3><p>See both the estimated spam probability and the model's confidence for each message.</p></article></div>
+      <div class="col-md-4"><article class="feature-card"><span class="feature-number">02</span><h3>Your history, yours</h3><p>Authenticated accounts keep their own results. Full email text is not retained.</p></article></div>
+      <div class="col-md-4"><article class="feature-card"><span class="feature-number">03</span><h3>Measured honestly</h3><p>Compare two baselines with cross-validation and report metrics on a held-out test set.</p></article></div>
+    </div>
+  </div>
+</section>
+{% endblock %}

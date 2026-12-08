@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}About — SpamGuard{% endblock %}
+{% block content %}
+<section class="content-hero"><div class="container content-narrow"><div class="eyebrow">ABOUT THE PROJECT</div><h1>A practical look at email classification.</h1><p class="hero-lead">SpamGuard is an educational, full-stack application demonstrating how text features and supervised machine learning can help flag unsolicited email.</p></div></section>
+<section class="section-space pt-0"><div class="container content-narrow">
+  <div class="prose-section"><h2>How it works</h2><p>Email text is normalized, represented with word- and character-level TF-IDF features, and scored by a classifier trained on labeled messages. Training compares Multinomial Naive Bayes and Logistic Regression, selects a candidate using cross-validated macro F1 on the training partition, then reports its performance on a separate held-out test set.</p></div>
+  <div class="prose-section"><h2>Data and limitations</h2><p>The provided management command downloads the public Apache SpamAssassin corpus. That historical dataset is useful for demonstrations but may not reflect today's email, languages, or threat patterns. Metrics depend on your exact dataset and split; no accuracy is guaranteed for new messages.</p></div>
+  <div class="prose-section"><h2>Privacy</h2><p>Only authenticated users can access their own history. Message content is processed in memory; the database stores a short 280-character preview with the result, not the complete message. Avoid pasting sensitive personal, financial, or confidential material.</p></div>
+</div></section>
+{% endblock %}
